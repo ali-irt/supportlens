@@ -1,0 +1,36 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0b0f;
+  --bg-panel: #111318;
+  --bg-raised: #181b22;
+  --bg-hover: #1e2230;
+  --border: #252a38;
+  --border-bright: #333a52;
+  --text-primary: #e8eaf0;
+  --text-secondary: #7a82a0;
+  --text-dim: #444c68;
+  --accent: #5b8fff;
+  --accent-glow: rgba(91,143,255,0.15);
+
+  --cat-billing: #f59e42;
+  --cat-refund: #ef4444;
+  --cat-account: #a78bfa;
+  --cat-cancel: #f43f5e;
+  --cat-general: #34d399;
+
+  --font-ui: 'Syne', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --radius: 8px;
+  --radius-lg: 14px;
+}
+
+html, body { height: 100%; background: var(--bg); color: var(--text-primary); font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
+#root { height: 100%; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 99px; }
+
+button { cursor: pointer; font-family: var(--font-ui); border: none; outline: none; }
+input, textarea { font-family: var(--font-mono); outline: none; border: none; background: none; color: inherit; }

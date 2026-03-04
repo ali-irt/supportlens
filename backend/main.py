@@ -123,3 +123,107 @@ async def get_analytics(db: aiosqlite.Connection = Depends(get_db)):
         category_breakdown=breakdown,
         avg_response_time_ms=round(avg_rt, 1),
     )
+
+from auth.models import User
+from auth.utils import generate_token, decode_token
+
+
+# ── public views ────────────────────────────────────────────────────────────
+
+def register(data: dict) -> tuple[dict, int]:
+    """
+    POST /auth/register
+    Body: { name, email, password }
+    Returns: { user, token }
+    """
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip()
+    password = data.get("password") or ""
+
+    if not name or not email or not password:
+        return {"error": "name, email, and password are required"}, 400
+    if len(password) < 8:
+        return {"error": "password must be at least 8 characters"}, 400
+
+    try:
+        user = User.create(name=name, email=email, password=password)
+    except ValueError as exc:
+        return {"error": str(exc)}, 409
+
+    token = generate_token(user)
+    return {"user": user.to_dict(), "token": token}, 201
+
+
+def login(data: dict) -> tuple[dict, int]:
+    """
+    POST /auth/login
+    Body: { email, password }
+    Returns: { user, token }
+    """
+    email = (data.get("email") or "").strip()
+    password = data.get("password") or ""
+
+    user = User.find_by_email(email)
+    if not user or not user.check_password(password):
+        return {"error": "Invalid credentials"}, 401
+    if not user.is_active:
+        return {"error": "Account is disabled"}, 403
+
+    token = generate_token(user)
+    return {"user": user.to_dict(), "token": token}, 200
+
+
+# ── protected views (require valid token) ───────────────────────────────────
+
+def get_profile(current_user: User) -> tuple[dict, int]:
+    """
+    GET /auth/profile
+    Returns the authenticated user's own profile.
+    """
+    return {"user": current_user.to_dict()}, 200
+
+
+def update_profile(data: dict, current_user: User) -> tuple[dict, int]:
+    """
+    PATCH /auth/profile
+    Body: { name?, password? }
+    Allows the authenticated user to update their own name / password.
+    """
+    if "name" in data:
+        name = data["name"].strip()
+        if not name:
+            return {"error": "name cannot be blank"}, 400
+        current_user.name = name
+
+    if "password" in data:
+        if len(data["password"]) < 8:
+            return {"error": "password must be at least 8 characters"}, 400
+        current_user.set_password(data["password"])
+
+    return {"user": current_user.to_dict()}, 200
+
+
+# ── admin views ──────────────────────────────────────────────────────────────
+
+def list_users(current_user: User) -> tuple[dict, int]:
+    """
+    GET /auth/users  (admin only)
+    Returns all registered users.
+    """
+    if not current_user.is_admin:
+        return {"error": "Forbidden"}, 403
+    return {"users": [u.to_dict() for u in User.all()]}, 200
+
+
+def delete_user(user_id: int, current_user: User) -> tuple[dict, int]:
+    """
+    DELETE /auth/users/<id>  (admin only)
+    """
+    if not current_user.is_admin:
+        return {"error": "Forbidden"}, 403
+    if current_user.id == user_id:
+        return {"error": "Cannot delete your own account"}, 400
+    deleted = User.delete(user_id)
+    if not deleted:
+        return {"error": "User not found"}, 404
+    return {"message": f"User {user_id} deleted"}, 200
